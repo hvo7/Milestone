@@ -14,7 +14,7 @@ import { pushUndo } from '../lib/undo';
 import { AnimatePresence, Reorder } from 'framer-motion';
 import type { Routine, Schedule, Action, Questline, Quest, System } from '../types';
 import {
-  useQuestStore, logicalDateKey, logicalDayStart, dateKey, periodExpired, skipActive,
+  useQuestStore, logicalDateKey, logicalDayStart, dateKey, periodExpired, cycleEnds, lateSince, daysLate, skipActive,
   isMultiDayCycle, isGoalRoutine, engagedOnDay, subtaskStats, repeats, isQuestComplete, questProgress,
   sessionMode, cycleDayKeys, routineSystemIds,
 } from '../store';
@@ -42,7 +42,7 @@ import Heatmap from '../components/Heatmap';
 import FirstRunCard from '../components/FirstRunCard';
 import TaskRow, { type RowStrip, type SystemMenu } from '../components/today/TaskRow';
 import { useReorder } from '../components/today/useReorder';
-import { Caption, DueLabel, VynuesDueLabel } from '../components/today/labels';
+import { Caption, DueLabel, LateLabel, VynuesDueLabel } from '../components/today/labels';
 import { DaySwitcher, PondProgress } from '../components/today/chrome';
 import PageBanner from '../components/PageBanner';
 import Icon from '../components/Icon';
@@ -214,9 +214,12 @@ export default function Today() {
   const viewProbe = atResetTime(viewStart);
   const willReset = (s: Schedule) => preview && periodExpired(s, viewProbe);
 
+  /** Routines differ: a missed one is not reset overnight, it carries over. */
+  const routineWillReset = (r: Routine) => preview && cycleEnds(r, viewProbe);
+
   // Subtask handler bundle for a routine row.
   const routineSubProps = (r: Routine) => {
-    const reset = willReset(r);
+    const reset = routineWillReset(r);
     return {
       subtasks: routineSubNodes(r.subtasks, reset),
       subHandlers: {
@@ -230,7 +233,7 @@ export default function Today() {
 
   const counterOf = (r: Routine) => ({
     target: r.target,
-    progress: r.target != null && willReset(r) ? 0 : r.progress,
+    progress: r.target != null && routineWillReset(r) ? 0 : r.progress,
     step: r.step, unit: r.unit,
     sessionGoal: sessionMode(r),
     onIncrement: r.target != null ? (d: number) => incrementRoutine(r.id, d) : undefined,
@@ -279,8 +282,10 @@ export default function Today() {
   // third copy of one number on a row 300px wide.
   const routineMeta = (r: Routine) => {
     const bits: React.ReactNode[] = [];
+    const late = daysLate(r, viewKey);
+    if (late) bits.push(<LateLabel key="late" days={late} />);
     if (repeats(r)) bits.push(<RecurrenceBadge key="rec" recurring={r.recurring} intervalDays={r.intervalDays} monthlyRule={r.monthlyRule} />);
-    if (repeats(r) && isGeneralTask(r)) bits.push(<RecurringDates key="dates" task={{ ...r, completed: willReset(r) ? false : r.completed }} now={atResetTime(new Date(`${viewKey}T12:00:00`))} />);
+    if (repeats(r) && isGeneralTask(r)) bits.push(<RecurringDates key="dates" task={{ ...r, completed: routineWillReset(r) ? false : r.completed }} now={atResetTime(new Date(`${viewKey}T12:00:00`))} late={lateSince(r, viewKey)} />);
     if (!repeats(r) && r.dueDate) bits.push(<DueLabel key="due" dueDate={r.dueDate} todayKey={viewKey} />);
     if (!preview && isGoalRoutine(r) && !r.completed && r.target == null) {
       const stats = subtaskStats(r.subtasks);
@@ -347,7 +352,7 @@ export default function Today() {
    *  place on the page but the same task: same streak, same skip, same counter,
    *  same edit drawer. */
   const routineItem = (r: Routine): TodoItem => {
-      const reset = willReset(r);
+      const reset = routineWillReset(r);
       const fullyDone = reset ? false : r.completed;
       // A weekly "gym 3×" goal with a session logged today is done *for today* —
       // it counts in the bar and settles into the Completed group, while the goal

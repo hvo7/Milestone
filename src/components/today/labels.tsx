@@ -15,6 +15,10 @@ export function DueLabel({ dueDate, todayKey }: { dueDate: string; todayKey: str
   return <Caption color={overdue ? 'var(--danger)' : today ? 'var(--accent)' : 'var(--text-dim)'}>{text}</Caption>;
 }
 
+/** "3 days late" on a routine whose due day was missed. */
+export const LateLabel = ({ days }: { days: number }) =>
+  <span className="inline-late" style={{ fontSize: 11, fontWeight: 700, color: 'var(--danger)' }}>{days} {days === 1 ? 'day' : 'days'} late</span>;
+
 /** Due pill for a Vynues task, whose due dates can carry a time of day. */
 export function VynuesDueLabel({ dueDate }: { dueDate: string }) {
   const { text, urgency } = getTaskDueInfo(dueDate);

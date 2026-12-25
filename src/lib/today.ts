@@ -13,7 +13,7 @@
 import type { Action, Quest, Questline, Routine, System } from '../types';
 import { routineIsArchived } from './archive';
 import { isOffToday, matchesDueDay } from '../domain/schedule';
-import { alwaysOnToday, dateKey, dueOnDay, isMultiDayCycle, logicalDateKey, logicalDayStart, onToday, repeats, skipActive } from '../domain/schedule';
+import { alwaysOnToday, carriedOnDay, dateKey, dueOnDay, isMultiDayCycle, logicalDateKey, logicalDayStart, onToday, repeats, skipActive } from '../domain/schedule';
 import { engagedOnDay, isGeneralTask } from '../domain/taskState';
 import { isQuestComplete, questPinExpired } from '../domain/taskState';
 
@@ -31,7 +31,8 @@ import type { VynuesProject, VynuesTask } from '../vynuesStore';
  *   you singled out, a goal is built to be chipped away at — and, once fully
  *   complete, linger only through the day they were finished.
  * - Other weekly / monthly / interval tasks surface on the day their period ends
- *   (or when pinned) — that list is for work due *that day*.
+ *   (or when pinned) — that list is for work due *that day* — and, once missed,
+ *   every day after until they are done.
  * - Explicit pins override the due date; unfinished deadlines carry over.
  * - Undated General one-offs surface only when pinned; linked tasks keep their place.
  * - Completed one-offs linger only through their completion day.
@@ -41,6 +42,7 @@ export function showsOnDay(r: Routine, dayKey: string, dayStart: Date): boolean 
   if (repeats(r)) {
     const fixed = alwaysOnToday(r);
     if (fixed === 'daily') return true;
+    if (carriedOnDay(r, dayKey)) return true;
     // Anchors and goals linger through their completion day, then drop.
     if (fixed) {
       if (r.completed) return !!r.completedAt && logicalDateKey(new Date(r.completedAt)) === dayKey;

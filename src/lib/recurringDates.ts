@@ -4,8 +4,10 @@ import { dateKey, dueOnDay, logicalDayStart, repeats } from '../domain/schedule'
 
 /** Display-only dates from the existing recurrence engine, not new deadlines.
  * Current means the open cycle's due date; completing it leaves current blank.
- * Calendar rules have no current occurrence between their scheduled days. */
-export function recurringDates(task: Schedule & { completed?: boolean }, now = new Date()): { current: string | null; next: string | null } {
+ * Calendar rules have no current occurrence between their scheduled days.
+ * `late` is the due day a routine missed (`lateSince`), kept through the day it
+ * is done. */
+export function recurringDates(task: Schedule & { completed?: boolean }, now = new Date(), late?: string | null): { current: string | null; next: string | null } {
   if (!repeats(task)) return { current: null, next: null };
   const today = logicalDayStart(now);
   // Daily/weekly/calendar rules can be resolved without an interval anchor.
@@ -20,6 +22,19 @@ export function recurringDates(task: Schedule & { completed?: boolean }, now = n
     }
     return null;
   };
+  if (late) {
+    const next = new Date(today);
+    next.setDate(next.getDate() + 1);
+    if (!task.monthlyRule && (task.intervalDays || task.recurring === 'monthly')) {
+      // Finishing late keeps the original rhythm: whole cycles on from the missed day.
+      const cycle = task.intervalDays || 30;
+      const on = new Date(`${late}T00:00:00`);
+      while (on < next) on.setDate(on.getDate() + cycle);
+      return { current: task.completed ? null : late, next: dateKey(on) };
+    }
+    const on = find(task, next);
+    return { current: task.completed ? null : late, next: on ? dateKey(on) : null };
+  }
   const due = find(task, today);
   if (!due) return { current: null, next: null };
   if (task.monthlyRule && dateKey(due) !== dateKey(today)) return { current: null, next: dateKey(due) };

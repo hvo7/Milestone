@@ -7,6 +7,7 @@ import { sampleData } from './data/sampleData';
 import { mapNode, insertNode, removeNode } from './lib/subtree';
 import { pushUndo, insertAt, reinsert, captureRemoved, deleteLabel } from './lib/undo';
 import { sameTitle } from './lib/duplicates';
+import { routineIsArchived } from './lib/archive';
 
 import { QUEST_STORE_KEY } from './uiStore';
 export { QUEST_STORE_KEY, UI_STORE_KEY } from './uiStore';
@@ -22,7 +23,7 @@ export {
   recurrenceLabel, getResetDisplay, type DueDateInfo, getDueDateInfo, DAY_RESET_HOUR,
   logicalDayStart, periodExpired, dueOnDay, skipActive, repeats, sameRule, isMultiDayCycle,
   type FixedReason, alwaysOnToday, onToday, isGoalRoutine, sessionMode, sessionOn, MAX_STRIP_DAYS,
-  cycleDayKeys, dayInitial, dateKey, logicalDateKey,
+  cycleDayKeys, dayInitial, dateKey, logicalDateKey, lateSince, daysLate, cycleEnds,
 } from './domain/schedule';
 import {
   type CounterConfig, flattenSubtasks, setSubtreeCompleted, counterFields, processQuestlines,
@@ -259,7 +260,7 @@ export const useQuestStore = create<QuestData>()(
       checkAndResetRecurring: () =>
         set(s => {
           const questlines = processQuestlines(s.questlines);
-          const processed = processRoutines(s.routines);
+          const processed = processRoutines(s.routines, r => routineIsArchived(r, s.questlines, s.systems ?? []));
           const moved = retireAnchorSystem(processed, s.systems ?? [], s.anchorSystemRetired);
           return {
             questlines,

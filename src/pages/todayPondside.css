@@ -72,6 +72,7 @@
 /* Open, the line wraps so nothing it says is cut off. */
 .inline-item[data-expanded="true"] .inline-sub { white-space: normal; }
 .inline-sub .inline-today-done { color: var(--leaf) !important; font-weight: 700 !important; }
+.inline-sub .inline-late { color: var(--danger) !important; font-weight: 700 !important; }
 .inline-check-target { display: grid; place-items: center; flex: none; width: 44px; height: 44px; cursor: pointer; }
 .agenda-inline .inline-grip { display: grid; place-items: center; flex: none; width: 32px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink-dim); cursor: grab; touch-action: none; opacity: 0; }
 .inline-item:is(:hover, :focus-within) .inline-grip { opacity: .8; }

@@ -2,7 +2,7 @@ import { type Questline, type Quest, type Action, type Routine, type Subtask, ty
 import { flattenTree, mapTree } from '../lib/subtree';
 import { ANCHOR_LABEL } from '../lib/ui';
 import {
-  logicalDayStart, periodExpired, skipActive, isMultiDayCycle, sessionMode, sessionOn, dateKey,
+  logicalDayStart, periodExpired, cycleEnds, nextCycleStart, daysLate, skipActive, isMultiDayCycle, sessionMode, sessionOn, dateKey,
   logicalDateKey,
 } from './schedule';
 
@@ -132,7 +132,9 @@ export function processQuestlines(questlines: Questline[]): Questline[] {
   });
 }
 
-export function processRoutines(routines: Routine[]): Routine[] {
+/** `isArchived` names routines whose parent is archived: those roll over unseen
+ *  rather than coming back months late when the parent is restored. */
+export function processRoutines(routines: Routine[], isArchived: (r: Routine) => boolean = () => false): Routine[] {
   const now = new Date().toISOString();
   return routines.map(r => {
     // Daily tasks auto-pin to Today; custom-interval ones (e.g. every 3 weeks) don't.
@@ -146,10 +148,11 @@ export function processRoutines(routines: Routine[]): Routine[] {
 
     if (!base.lastResetAt) return { ...base, lastResetAt: now, streak: base.streak ?? 0 };
 
+    const ends = isArchived(base) ? periodExpired(base) : cycleEnds(base);
     // Every routine recurs and persists until deleted: when its period rolls over it
     // resets to incomplete and extends (or breaks) its streak. General maintenance,
     // anchor habits and quest-linked tasks all share this behaviour now.
-    if (periodExpired(base)) {
+    if (ends) {
       const wasComplete = base.completed;
       // A skipped day is neutral — the streak survives untouched. Only a real miss
       // (never completed, never excused) breaks it. `skippedInCycle` remembers a
@@ -163,7 +166,7 @@ export function processRoutines(routines: Routine[]): Routine[] {
         skippedInCycle: undefined,
         lastProgressAt: undefined,
         trackedToday: autoTrack,
-        lastResetAt: now,
+        lastResetAt: isArchived(base) ? now : nextCycleStart(base),
         streak: wasComplete ? (base.streak ?? 0) + 1 : wasSkipped ? (base.streak ?? 0) : 0,
         // Counter tasks start the new cycle back at zero.
         progress: base.target != null ? 0 : base.progress,
@@ -174,13 +177,18 @@ export function processRoutines(routines: Routine[]): Routine[] {
       };
     }
 
+    // A missed cycle is held open until the task is done; the streak still breaks,
+    // unless a day of it was skipped.
+    const held = base.streak && periodExpired(base) && !base.skippedOn && !base.skippedInCycle && daysLate(base) > 0
+      ? { ...base, streak: 0 } : base;
+
     // Skips are day-scoped for every cadence now, so any skip whose day has ended is
     // retired here (mid-cycle for repeating tasks, next morning for one-offs). A skip
     // that outlived its day would keep the task sunk to the bottom of Today and out
     // of the progress bar indefinitely.
     if (base.skippedOn && !skipActive(base)) return { ...base, skippedOn: undefined };
 
-    return base;
+    return held;
   });
 }
 

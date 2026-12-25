@@ -172,6 +172,102 @@ export function skipActive(r: Routine, todayKey: string = logicalDateKey()): boo
   return !!r.skippedOn && r.skippedOn === todayKey;
 }
 
+// ── Missed routines ──────────────────────────────────────────────────────────
+// A weekly, monthly, interval or calendar task that was not done on its due day
+// stays open, and on Today, until it is. Nothing extra is stored: the cycle is
+// simply not restarted, so `lastResetAt` still says which due day was missed.
+
+/** Does missing this task leave it owed? Dailies come back every day anyway, and
+ *  "gym 3× a week" is a fresh count each cycle, so neither carries over. Nor does
+ *  a task taken off Today or hidden, which would pile up lateness unseen. */
+export const carriesOver = (r: Routine): boolean =>
+  repeats(r) && !r.hidden && !r.offToday
+  && (!!r.monthlyRule || (isMultiDayCycle(r) && r.target == null));
+
+/** The day the open cycle falls due. Null for a calendar rule whose cycle did not
+ *  start on an occurrence (created mid-month): nothing has been due yet. */
+function cycleDueDay(s: Schedule): Date | null {
+  const { recurring, intervalDays, monthlyRule, lastResetAt } = s;
+  if (!lastResetAt || !Number.isFinite(Date.parse(lastResetAt))) return null;
+  const start = logicalDayStart(new Date(lastResetAt));
+  if (monthlyRule) return occursOn(start, monthlyRule) ? start : null;
+  if (intervalDays && intervalDays > 0) { start.setDate(start.getDate() + intervalDays - 1); return start; }
+  if (recurring === 'weekly') { start.setDate(start.getDate() + 6 - start.getDay()); return start; }
+  if (recurring === 'monthly') return logicalDayStart(new Date(Date.parse(lastResetAt) + MONTHLY_MS));
+  return null;
+}
+
+/** The due day this task missed as of `dayKey`, whether or not it has been done
+ *  since. A skip on or after the due day lets that occurrence go once the day of
+ *  the skip is over. */
+function missedDueKey(r: Routine, dayKey: string): string | null {
+  if (!carriesOver(r)) return null;
+  const due = cycleDueDay(r);
+  if (!due) return null;
+  const key = dateKey(due);
+  if (key >= dayKey || (r.skippedOn && r.skippedOn >= key && r.skippedOn < dayKey)) return null;
+  return key;
+}
+
+/** The due day this task was missed on, while it is owed and through the day it is
+ *  finally done; null otherwise. */
+export function lateSince(r: Routine, dayKey: string = logicalDateKey()): string | null {
+  if (r.completed && (!r.completedAt || logicalDateKey(new Date(r.completedAt)) !== dayKey)) return null;
+  return missedDueKey(r, dayKey);
+}
+
+/** On the day's list because it was missed. */
+export const carriedOnDay = (r: Routine, dayKey: string): boolean => lateSince(r, dayKey) !== null;
+
+/** Whole days past the missed due day; 0 when the task is done or not late. */
+export function daysLate(r: Routine, dayKey: string = logicalDateKey()): number {
+  const since = r.completed ? null : lateSince(r, dayKey);
+  return since ? Math.round((Date.parse(`${dayKey}T00:00:00Z`) - Date.parse(`${since}T00:00:00Z`)) / 86_400_000) : 0;
+}
+
+/** Should this routine start a new cycle at `at`? `periodExpired`, except that a
+ *  missed task waits until it is done (and that day is over) or skipped. */
+export function cycleEnds(r: Routine, at: Date = new Date()): boolean {
+  if (!carriesOver(r)) return periodExpired(r, at);
+  const today = logicalDateKey(at);
+  const due = cycleDueDay(r);
+  if (due && !r.completed && r.skippedOn && r.skippedOn >= dateKey(due) && r.skippedOn < today) return true;
+  if (!periodExpired(r, at)) return false;
+  if (r.completed) return !r.completedAt || logicalDateKey(new Date(r.completedAt)) < today;
+  return !due;
+}
+
+/**
+ * Where a routine's next cycle starts, given that this one has ended.
+ *
+ * Normally now. Two cases look back instead: a task finished late keeps its
+ * original rhythm (due Fridays, done Monday, due again Friday), and a calendar
+ * date that passed while the app was closed still counts as missed.
+ */
+export function nextCycleStart(r: Routine, at: Date = new Date()): string {
+  const now = at.toISOString();
+  if (!carriesOver(r) || !r.lastResetAt) return now;
+  const today = logicalDayStart(at);
+  const settled = r.completed && r.completedAt ? logicalDateKey(new Date(r.completedAt)) : r.skippedOn ?? '';
+  if (r.monthlyRule) {
+    const occ = lastOccurrenceOnOrBefore(today, r.monthlyRule);
+    return occ && occ < today && settled < dateKey(occ) ? atResetTime(occ).toISOString() : now;
+  }
+  const due = cycleDueDay(r);
+  if (!due || settled <= dateKey(due)) return now;
+  if (r.intervalDays) {
+    const start = logicalDayStart(new Date(r.lastResetAt));
+    const next = new Date(start);
+    while (next <= today) { start.setTime(next.getTime()); next.setDate(next.getDate() + r.intervalDays); }
+    return atResetTime(start).toISOString();
+  }
+  if (r.recurring === 'monthly') {
+    const last = Date.parse(r.lastResetAt);
+    return new Date(last + Math.floor((at.getTime() - last) / MONTHLY_MS) * MONTHLY_MS).toISOString();
+  }
+  return now;
+}
+
 // ── Multi-day goals & per-day engagement ─────────────────────────────────────
 // A weekly/monthly/interval task spans several days. "Did I move it forward
 // *today*?" is a different question from "is it fully done?", and Today's list
@@ -229,7 +325,7 @@ export function alwaysOnToday(r: Routine): FixedReason | null {
 /** Is this task on Today right now — the state every pin renders and toggles.
  *  An explicit `offToday` beats every default. */
 export const onToday = (r: Routine): boolean =>
-  !isOffToday(r, logicalDateKey()) && (!!r.trackedToday || (matchesDueDay(r, logicalDateKey()) && (alwaysOnToday(r) !== null || !!r.dueDate || dueOnDay(r, logicalDayStart()))));
+  !isOffToday(r, logicalDateKey()) && (!!r.trackedToday || (matchesDueDay(r, logicalDateKey()) && (alwaysOnToday(r) !== null || !!r.dueDate || dueOnDay(r, logicalDayStart()) || carriedOnDay(r, logicalDateKey()))));
 
 /** Deadlines remain on the board until completed; manual pins can also bring
  * future work forward. Completed work only lingers on its completion day. */

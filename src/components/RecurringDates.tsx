@@ -1,8 +1,8 @@
 import type { Schedule } from '../types';
 import { recurringDates } from '../lib/recurringDates';
 
-export default function RecurringDates({ task, now }: { task: Schedule & { completed?: boolean }; now?: Date }) {
-  const dates = recurringDates(task, now);
+export default function RecurringDates({ task, now, late }: { task: Schedule & { completed?: boolean }; now?: Date; late?: string | null }) {
+  const dates = recurringDates(task, now, late);
   const format = (key: string | null) => key
     ? new Date(`${key}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
     : 'None';

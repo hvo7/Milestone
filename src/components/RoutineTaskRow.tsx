@@ -1,9 +1,9 @@
 import type { Routine } from '../types';
-import { useQuestStore, logicalDateKey, isMultiDayCycle, engagedOnDay, skipActive, sessionMode, cycleDayKeys, onToday, repeats } from '../store';
+import { useQuestStore, logicalDateKey, isMultiDayCycle, engagedOnDay, skipActive, sessionMode, cycleDayKeys, onToday, repeats, lateSince, daysLate } from '../store';
 import { ANCHOR_LABEL, routineSubNodes, hasCheckpoints } from '../lib/ui';
 import { RecurrenceBadge } from '../recurrence';
 import TaskRow, { type RowStrip } from './today/TaskRow';
-import { DueLabel } from './today/labels';
+import { DueLabel, LateLabel } from './today/labels';
 import { usePhoneLayout } from '../lib/usePhoneLayout';
 import PinButton from './PinButton';
 import RecurringDates from './RecurringDates';
@@ -30,6 +30,7 @@ export default function RoutineTaskRow({ routine: r, onEdit }: {
   const skipped = skipActive(r, today);
   const pinned = onToday(r);
   const todayDone = !r.completed && isMultiDayCycle(r) && !skipped && engagedOnDay(r, today);
+  const late = daysLate(r, today);
   let strip: RowStrip | undefined;
   if (r.target != null) {
     const days = sessionMode(r) ? cycleDayKeys(r) : null;
@@ -41,7 +42,7 @@ export default function RoutineTaskRow({ routine: r, onEdit }: {
     <div className="practice-task">
       <TaskRow compact={phoneLayout} title={r.title} completed={r.completed} todayDone={todayDone} skipped={skipped}
         onSkip={repeats(r) ? () => skip(r.id) : undefined} streak={r.streak} accentHex="var(--accent)"
-        sourceLine={<><RecurrenceBadge recurring={r.recurring} intervalDays={r.intervalDays} monthlyRule={r.monthlyRule} />{isGeneralTask(r) && repeats(r) && <RecurringDates task={r} />}{r.dueDate && !r.completed && <DueLabel dueDate={r.dueDate} todayKey={today} />}</>}
+        sourceLine={<>{late > 0 && <LateLabel days={late} />}<RecurrenceBadge recurring={r.recurring} intervalDays={r.intervalDays} monthlyRule={r.monthlyRule} />{isGeneralTask(r) && repeats(r) && <RecurringDates task={r} late={lateSince(r, today)} />}{r.dueDate && !r.completed && <DueLabel dueDate={r.dueDate} todayKey={today} />}</>}
         tag={r.anchor ? { label: ANCHOR_LABEL, color: 'var(--accent)' } : undefined}
         onToggle={() => toggle(r.id)} onRename={title => rename(r.id, title)} onEdit={onEdit}
         target={r.target} progress={r.progress} step={r.step} unit={r.unit} onIncrement={r.target != null ? delta => increment(r.id, delta) : undefined} sessionGoal={sessionMode(r)} strip={strip}

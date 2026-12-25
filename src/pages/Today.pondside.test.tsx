@@ -192,3 +192,16 @@ it('fills the ring before a task leaves the list, and completes instantly under 
   click(check('Write'));
   expect(useQuestStore.getState().routines[1].completed).toBe(true);
 });
+
+it('keeps a missed routine on the list and says how many days late it is', () => {
+  vi.useFakeTimers({ now: new Date(2026, 7, 11, 12) });          // Tuesday; it was due Saturday the 8th
+  useQuestStore.setState({ routines: [daily('Finances', { recurring: 'weekly', lastResetAt: new Date(2026, 7, 2, 12).toISOString() })] });
+  act(() => useQuestStore.getState().checkAndResetRecurring());
+  render();
+  expect(host.textContent).toContain('3 days late');
+  click(check('Finances'));
+  act(() => { vi.advanceTimersByTime(motionMs('check') + 1); });
+  expect(useQuestStore.getState().routines[0].completed).toBe(true);
+  // The outgoing row may still be fading; the completed one carries no label.
+  expect(host.textContent!.match(/days late/g) ?? []).toHaveLength(host.querySelectorAll('.inline-check-target input[aria-label="Finances"]').length - 1);
+});

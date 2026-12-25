@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { RecurringType, MonthlyRule } from '../types';
-import { useQuestStore, recurrenceLabel, isArchivedRoutine, onToday, logicalDateKey, logicalDayStart } from '../store';
+import { useQuestStore, recurrenceLabel, isArchivedRoutine, onToday, logicalDateKey, logicalDayStart, lateSince } from '../store';
 import { useVynuesStore } from '../vynuesStore';
 import { RepeatPicker, RecurrenceBadge, type RepeatValue } from '../recurrence';
 import NavBar from '../components/NavBar';
@@ -174,7 +174,7 @@ function AllRow({ task }: { task: AllTask }) {
           {task.meta && (
             <span style={{ display: 'block', marginTop: 2, fontSize: 11, color: 'var(--page-text-dim)' }}>{task.meta}</span>
           )}
-          {task.repeatDates && <div style={{ marginTop: 4 }}><RecurringDates task={task.repeatDates} /></div>}
+          {task.repeatDates && <div style={{ marginTop: 4 }}><RecurringDates task={task.repeatDates} late={lateSince(task.repeatDates)} /></div>}
         </div>
 
         {label === 'Once'
