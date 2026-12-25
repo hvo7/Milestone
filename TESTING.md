@@ -1,5 +1,33 @@
 # Milestone Testing
 
+## Missed routines stay on Today (2026-12-25) — approved, release 3.6.1
+
+On `testing/late-routines`, based on `main` at 3.6.0 (`da105b3`). The user asked for the feature and its release in one message on December 25, 2026: "Add a small patch so that if I were to miss a routine task like Finances. It will keep showing in today until I finally finish the task, but the app will mark it as late and show the X days late. push this idea into production".
+
+### Behavior
+
+- A repeating routine not done on its due day stays on Today every day with a red "N days late" until done. Covers weekly, monthly, interval (2+ days) and calendar-rule routines, anchors included.
+- Done late: listed as completed for that day, then returns on its next regular due day. Intervals and 30-day months keep their original rhythm rather than restarting from the late day. Several missed cycles are one row, counted from the first miss.
+- Skip on or after the due day excuses that occurrence from the next day (streak kept). A skip earlier in the cycle does not. A miss still sets the streak to 0.
+- Not carried over: dailies, multi-day counters ("gym 3×"), tasks taken off Today, hidden tasks, and tasks whose questline or systems are archived. Recurring quests, quest actions and Vynues tasks keep their previous behavior.
+- Tomorrow's preview shows a task due today and still open as 1 day late. "Current due" shows the missed date.
+- The Today reminder and tray count include late routines (they use the same `showsOnDay`). The number on the Today tab still counts dailies only.
+
+### Implementation
+
+`src/domain/schedule.ts`: `carriesOver`, `lateSince`, `daysLate`, `carriedOnDay`, `cycleEnds`, `nextCycleStart`. `processRoutines` (`taskState.ts`) uses `cycleEnds` instead of `periodExpired`, so a missed cycle is left open and `lastResetAt` still identifies the missed due day. Also `today.ts`, `recurringDates.ts`, `RecurringDates.tsx`, `labels.tsx` (`LateLabel`), `RoutineTaskRow.tsx`, `Today.tsx`, `AllPage.tsx`, `store.ts`, `todayPondside.css`.
+
+### Storage and compatibility
+
+No new stored fields and no migration. A device still on 3.6.0 resets a missed task at its rollover as before, and that reset can sync to updated devices; update every device. Weekly and interval tasks missed before updating were already reset and cannot be recovered as late. Rollback: install 3.6.0; its next rollover resets any carried-over task.
+
+### Validation (2026-12-25)
+
+- `npm test`: 61 files, 672 tests passed. New: `src/lib/lateRoutines.test.ts` (17) and one page test in `Today.pondside.test.tsx`.
+- `npm run build`: passes. ESLint on the changed files: clean. `npm run lint` on the 3.6.0 base has 12 errors and 1 warning, in files this batch does not touch.
+- Rendered headless in Chromium with synthetic data at 1280 and 390 px: label, red color, and completing a late task.
+- Not run on the real desktop, laptop or iPhone.
+
 ## Update checkpoints and one-click release (2026-11-28) — approved, release 3.6.0
 
 On `testing/update-checkpoints` (`2619356`, pushed by the user), based on `release/3.5.2` (`944ec76`). Approved for production by the user on November 28, 2026 ("I approve this for production as 3.6.0"); released as 3.6.0 on `release/3.6.0` (version bump, `CHANGELOG.md`, this status).

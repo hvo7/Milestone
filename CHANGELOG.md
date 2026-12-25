@@ -7,6 +7,14 @@ beside the nav-bar brand and the line in the Data modal. Bump it with
 
 Dates are the date the version was set, not the date it was packaged.
 
+## 3.6.1 - 2026-12-25
+
+- A routine you miss stays on Today until you finish it, marked in red with how late it is ("3 days late"). Applies to weekly, monthly, every-N-days and calendar-day ("first Monday") tasks, including habits and tasks in Systems. The label also shows on Quests and Systems.
+- Finishing it late clears it, and it comes back on its next normal due day. Missing several cycles in a row keeps one row, counted from the first missed day. The streak still breaks on a miss.
+- **Skip** on or after the due day lets that occurrence go: it leaves Today the next day.
+- Daily tasks and counted goals ("gym 3× a week") start fresh each cycle as before. Repeating quest steps and Vynues tasks are unchanged.
+- No data migration. Weekly and every-N-days tasks missed before this update were already reset, so they count from their next due day.
+
 ## 3.6.0 - 2026-11-28
 
 - Every device saves a **checkpoint** before it switches to a new version: it syncs with the others once more, then keeps the data on the device, in the cloud folder (desktop and laptop) and on the relay. The desktop and laptop take one when an update finishes downloading and again on *Restart now*; the phone takes one before it reloads. An update is never held up by it (at most 20 s on a computer, 12 s on the phone); offline, the copy stays on the device.
